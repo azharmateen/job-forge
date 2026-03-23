@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Job Forge Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0d1117; color: #c9d1d9; }
+        .header { background: #161b22; padding: 1rem 2rem; border-bottom: 1px solid #30363d; display: flex; align-items: center; gap: 1rem; }
+        .header h1 { font-size: 1.4rem; color: #58a6ff; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 2rem; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .stat-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1.2rem; text-align: center; }
+        .stat-card .number { font-size: 2rem; font-weight: bold; }
+        .stat-card .label { font-size: 0.85rem; color: #8b949e; margin-top: 0.3rem; }
+        .stat-card.pending .number { color: #d29922; }
+        .stat-card.running .number { color: #58a6ff; }
+        .stat-card.completed .number { color: #3fb950; }
+        .stat-card.failed .number { color: #f85149; }
+        .stat-card.total .number { color: #c9d1d9; }
+        .filters { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .filters button { background: #21262d; border: 1px solid #30363d; color: #c9d1d9; padding: 0.4rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.85rem; }
+        .filters button:hover, .filters button.active { background: #30363d; border-color: #58a6ff; color: #58a6ff; }
+        table { width: 100%; border-collapse: collapse; background: #161b22; border-radius: 8px; overflow: hidden; }
+        th { background: #21262d; color: #8b949e; text-align: left; padding: 0.8rem 1rem; font-weight: 600; font-size: 0.85rem; text-transform: uppercase; }
+        td { padding: 0.7rem 1rem; border-top: 1px solid #21262d; font-size: 0.9rem; }
+        tr:hover td { background: #1c2128; }
+        .badge { padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+        .badge.pending { background: #d29922; color: #000; }
+        .badge.running { background: #1f6feb; color: #fff; }
+        .badge.completed { background: #238636; color: #fff; }
+        .badge.failed { background: #da3633; color: #fff; }
+        .badge.cancelled { background: #484f58; color: #fff; }
+        .badge.retrying { background: #a371f7; color: #fff; }
+        .actions button { background: none; border: 1px solid #30363d; color: #8b949e; padding: 0.3rem 0.6rem; border-radius: 4px; cursor: pointer; font-size: 0.75rem; margin-right: 0.3rem; }
+        .actions button:hover { color: #58a6ff; border-color: #58a6ff; }
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 100; justify-content: center; align-items: center; }
+        .modal.active { display: flex; }
+        .modal-content { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 2rem; max-width: 700px; width: 90%; max-height: 80vh; overflow-y: auto; }
+        .modal-content h2 { margin-bottom: 1rem; color: #58a6ff; }
+        .modal-content pre { background: #0d1117; padding: 1rem; border-radius: 6px; overflow-x: auto; font-size: 0.85rem; max-height: 400px; overflow-y: auto; }
+        .modal-close { float: right; background: none; border: none; color: #8b949e; font-size: 1.5rem; cursor: pointer; }
+        .mono { font-family: 'SF Mono', Monaco, Consolas, monospace; font-size: 0.85rem; }
+        .empty { text-align: center; padding: 3rem; color: #8b949e; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Job Forge Dashboard</h1>
+    </div>
+
+    <div class="container">
+        <div class="stats">
+            <div class="stat-card total"><div class="number">{{ stats.total }}</div><div class="label">Total</div></div>
+            <div class="stat-card pending"><div class="number">{{ stats.pending }}</div><div class="label">Pending</div></div>
+            <div class="stat-card running"><div class="number">{{ stats.running }}</div><div class="label">Running</div></div>
+            <div class="stat-card completed"><div class="number">{{ stats.completed }}</div><div class="label">Completed</div></div>
+            <div class="stat-card failed"><div class="number">{{ stats.failed }}</div><div class="label">Failed</div></div>
+        </div>
+
+        <div class="filters">
+            <button class="active" onclick="filterJobs('all')">All</button>
+            <button onclick="filterJobs('pending')">Pending</button>
+            <button onclick="filterJobs('running')">Running</button>
+            <button onclick="filterJobs('completed')">Completed</button>
+            <button onclick="filterJobs('failed')">Failed</button>
+        </div>
+
+        {% if jobs %}
+        <table id="jobs-table">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Name</th>
+                    <th>Status</th>
+                    <th>Priority</th>
+                    <th>Retries</th>
+                    <th>Created</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for job in jobs %}
+                <tr data-status="{{ job.status }}">
+                    <td class="mono">{{ job.id }}</td>
+                    <td>{{ job.name }}</td>
+                    <td><span class="badge {{ job.status }}">{{ job.status }}</span></td>
+                    <td>{{ job.priority }}</td>
+                    <td>{{ job.retry_count }}/{{ job.max_retries }}</td>
+                    <td class="mono">{{ job.created_at[:19] }}</td>
+                    <td class="actions">
+                        <button onclick="viewLogs('{{ job.id }}')">Logs</button>
+                        {% if job.status in ('failed', 'cancelled') %}
+                        <button onclick="retryJob('{{ job.id }}')">Retry</button>
+                        {% endif %}
+                        {% if job.status == 'pending' %}
+                        <button onclick="cancelJob('{{ job.id }}')">Cancel</button>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        {% else %}
+        <div class="empty">
+            <p>No jobs yet. Run <code>job-forge run &lt;command&gt;</code> to get started.</p>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="modal" id="log-modal">
+        <div class="modal-content">
+            <button class="modal-close" onclick="closeModal()">&times;</button>
+            <h2 id="modal-title">Job Logs</h2>
+            <div class="filters" style="margin-bottom: 1rem;">
+                <button class="active" id="btn-stdout" onclick="switchStream('stdout')">stdout</button>
+                <button id="btn-stderr" onclick="switchStream('stderr')">stderr</button>
+            </div>
+            <pre id="log-content">Loading...</pre>
+        </div>
+    </div>
+
+    <script>
+        let currentJobId = null;
+
+        function filterJobs(status) {
+            document.querySelectorAll('.filters button').forEach(b => b.classList.remove('active'));
+            event.target.classList.add('active');
+            document.querySelectorAll('#jobs-table tbody tr').forEach(row => {
+                if (status === 'all' || row.dataset.status === status) {
+                    row.style.display = '';
+                } else {
+                    row.style.display = 'none';
+                }
+            });
+        }
+
+        async function viewLogs(jobId) {
+            currentJobId = jobId;
+            document.getElementById('log-modal').classList.add('active');
+            document.getElementById('modal-title').textContent = `Logs: ${jobId}`;
+            await loadLogs('stdout');
+        }
+
+        async function loadLogs(stream) {
+            const resp = await fetch(`/api/jobs/${currentJobId}/logs?stream=${stream}`);
+            const data = await resp.json();
+            document.getElementById('log-content').textContent = data.output || '(empty)';
+        }
+
+        function switchStream(stream) {
+            document.getElementById('btn-stdout').classList.toggle('active', stream === 'stdout');
+            document.getElementById('btn-stderr').classList.toggle('active', stream === 'stderr');
+            loadLogs(stream);
+        }
+
+        function closeModal() {
+            document.getElementById('log-modal').classList.remove('active');
+        }
+
+        async function retryJob(jobId) {
+            await fetch(`/api/jobs/${jobId}/retry`, { method: 'POST' });
+            location.reload();
+        }
+
+        async function cancelJob(jobId) {
+            await fetch(`/api/jobs/${jobId}/cancel`, { method: 'POST' });
+            location.reload();
+        }
+
+        // Auto-refresh every 5 seconds
+        setInterval(() => {
+            if (!document.getElementById('log-modal').classList.contains('active')) {
+                location.reload();
+            }
+        }, 5000);
+    </script>
+</body>
+</html>

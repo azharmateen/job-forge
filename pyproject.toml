@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "job-forge"
+version = "0.1.0"
+description = "Local background job runner with queues, retries, and monitoring dashboard"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+authors = [{name = "Job Forge Contributors"}]
+keywords = ["jobs", "queue", "background", "scheduler", "dashboard"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Distributed Computing",
+]
+dependencies = [
+    "click>=8.0",
+    "rich>=13.0",
+    "flask>=3.0",
+]
+
+[project.scripts]
+job-forge = "job_forge.cli:cli"
+
+[project.urls]
+Homepage = "https://github.com/job-forge/job-forge"
+Issues = "https://github.com/job-forge/job-forge/issues"
