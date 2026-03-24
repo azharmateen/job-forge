@@ -1,5 +1,8 @@
 # Job Forge
 
+[![Built with Claude Code](https://img.shields.io/badge/Built%20with-Claude%20Code-blue?logo=anthropic&logoColor=white)](https://claude.ai/code)
+
+
 **Run background jobs, queue tasks, schedule recurring work, and monitor everything from a web dashboard.** No Redis, no Celery, no infrastructure -- just SQLite and Python.
 
 ```
